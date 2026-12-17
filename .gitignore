@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+data/
+*.pt
+*.out
+.ipynb_checkpoints/
+project3.pdf
+runs/**/ckpt/
+PLAN.md

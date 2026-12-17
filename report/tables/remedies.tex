@@ -1,0 +1,12 @@
+\begin{tabular}{lccc}
+\toprule
+Test error (\%) & $k=6$ & $k=16$ & $k=64$ \\
+\midrule
+Network head, end of training & 24.4 $\pm$ 0.7 & 30.4 $\pm$ 0.8 & 21.2 $\pm$ 0.1 \\
+Early stopping on val (no extra data) & 24.4 $\pm$ 0.5 & 21.1 $\pm$ 0.8 & 16.5 $\pm$ 1.0 \\
+Ensemble of the 3 seeds (that many $\times$ compute) & 18.5 & 18.1 & 11.8 \\
+Train on 40k noisy + 5k clean (head) & 22.8 $\pm$ 0.8 & 27.3 $\pm$ 0.7 & 18.9 $\pm$ 0.3 \\
+Linear probe on frozen features (5k clean) & 24.1 $\pm$ 0.5 & 21.7 $\pm$ 0.8 & 15.0 $\pm$ 0.3 \\
+Linear probe, fitted on seen clean train data & 24.0 $\pm$ 0.6 & 23.7 $\pm$ 1.1 & 16.9 $\pm$ 0.4 \\
+\bottomrule
+\end{tabular}
