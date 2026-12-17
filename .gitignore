@@ -7,3 +7,4 @@ data/
 project3.pdf
 runs/**/ckpt/
 PLAN.md
+queue_local*.sh
