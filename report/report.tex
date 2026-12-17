@@ -37,107 +37,110 @@ Code: \texttt{github.com/SEUhajimi/dlfinal\_2}}
 \maketitle
 
 \begin{abstract}
-With label noise, the test error of a network as a function of its width first falls, then rises to a peak at the
-width where the network just manages to fit the noisy training set, and then falls again (``double descent'').
-We ask whether the extra error at the peak comes from a worse \emph{learned representation} or only from the
-\emph{classifier on top of it}. We reproduce model-wise double descent for width-scaled ResNet18 on CIFAR-10 with
-20\% label noise (test error \MinLeftHead\% at width $k{=}\MinLeftK$, \PeakHead\% at $k{=}\PeakK$, \BigHead\% at
-$k{=}64$) and fit linear probes on the frozen features using 5k clean images the network never saw. The probe
-curve has no peak (\PeakProbe\% at $k{=}\PeakK$): the peak is almost entirely added by the final layer, and the
-error it adds tracks the fraction of noisy labels the network has memorised (correlation \GapMemCorr). The gap
-vanishes without label noise, shrinks with less noise, moves with the interpolation threshold when the training
-set is smaller, also explains \emph{epoch-wise} double descent, and survives a control in which the network itself
-is trained on the extra clean data. We also find that the second descent is driven by the representation improving
-while the head's damage stays roughly constant, and we fail to reproduce ``more data hurts''.
+Under label noise, the test error of a network plotted against its width falls, rises to a peak at the width where
+the network can just fit the noisy training set, and then falls again. We ask whether the extra error at this
+double-descent peak comes from a worse learned representation or only from the linear classifier on top of it.
+We reproduce model-wise double descent for width-scaled ResNet18 on CIFAR-10 with 20\% label noise
+(\MinLeftHead\% test error at width $k{=}\MinLeftK$, \PeakHead\% at $k{=}\PeakK$, \BigHead\% at $k{=}64$). We then
+freeze each network and fit a linear probe on its features, using 5k clean images that the network never saw. The
+probe error has no peak (\PeakProbe\% at $k{=}\PeakK$), so nearly all of the peak is added by the final layer, and
+the size of this gap follows the fraction of noisy labels the network has memorised (correlation \GapMemCorr).
+The gap disappears without label noise, is smaller with 10\% noise, moves with the interpolation threshold when
+the training set shrinks, and also accounts for epoch-wise double descent. Training the network itself on the
+extra clean images does not remove the peak. Past the threshold, the error falls because the features improve,
+not because the head recovers. We did not reproduce the ``more data hurts'' effect.
 \end{abstract}
 
 \section{Introduction}
-Classical learning theory predicts a U-shaped test error as model size grows. Modern networks instead show
+Classical learning theory predicts a U-shaped test error as model size grows. Deep networks instead show
 \emph{double descent} \citep{belkin2019reconciling,nakkiran2020deep}: the test error peaks near the
 \emph{interpolation threshold}, the smallest model that fits the training set, and decreases again for larger
-models. The peak is strongest with label noise, where interpolating the training set means memorising wrong
-labels. \citet{nakkiran2020deep} showed this for ResNets, CNNs and transformers and argued that ``bigger models and
-more data'' can hurt.
+models. The peak is most pronounced with label noise, where fitting the training set means memorising wrong
+labels. \citet{nakkiran2020deep} observed it for ResNets, CNNs and transformers and argued that bigger models and
+more data can hurt.
 
-What is not clear is \emph{where} in the network the damage happens. A network at the threshold could be worse
-because its features are worse (e.g.\ the capacity spent on memorising noise is missing for good features), or
-because only the last layer is distorted by having to separate the noisy training points, while the features
-underneath are as good as those of a slightly smaller network. The two explanations predict different remedies:
-if the damage is in the representation, only training-time interventions (early stopping, regularisation) help;
-if it is in the classifier, re-fitting the last layer on a small clean set is enough.
+It is less clear \emph{where} in the network the damage happens. A network at the threshold might be worse because
+its features are worse, for instance because capacity spent on memorising noise is no longer available for useful
+features. Alternatively, only the last layer might be distorted by having to separate the noisy training points,
+while the features underneath are as good as those of a slightly smaller network. The two explanations call for
+different remedies. Damage in the representation can only be prevented during training (early stopping,
+regularisation), whereas damage in the classifier can be repaired afterwards by re-fitting the last layer on a
+small clean set.
 
 \paragraph{Research question.} \emph{At the model-wise double-descent peak, is the extra test error caused by the
-learned representation or by the classifier on top of it?} We answer it by comparing, for every width, the
-network's own test error with that of a linear probe \citep{alain2016understanding} fitted on the frozen features
-with clean data the network never saw.
+learned representation or by the classifier on top of it?} To answer it, we compare at every width the network's
+own test error with that of a linear probe \citep{alain2016understanding} fitted on the frozen features, using clean
+data the network has not seen.
 
-\paragraph{Findings.} (1) We reproduce model-wise and epoch-wise double descent at a small scale (400 epochs).
-(2) The probe curve has no peak; the head adds up to \MaxGap\ points of test error and this gap follows the
-fraction of memorised noisy labels. (3) Without label noise the gap is at most \NoNoiseMaxAbsGap\ points; with
-10\% noise it is smaller (\MaxGappOne\ points); with fewer training samples it appears at smaller widths, exactly
-where memorisation starts. (4) The epoch-wise peak is also in the head. (5) Adding the 5k clean images to the
-network's own training set does not remove the peak, so the probe's advantage is not just ``more clean data''.
-(6) Beyond the threshold the gap stays large (\BigGap\ points at $k{=}64$): the second descent comes from better
-features, not from the head recovering. (7) The sample-wise ``more data hurts'' effect does not appear in our setting.
+\paragraph{Summary of findings.} We reproduce model-wise and epoch-wise double descent with a reduced training
+budget of 400 epochs. The probe curve has no peak at the threshold, and the error added by the head, up to \MaxGap\
+points, follows the fraction of memorised noisy labels. Controlled experiments support this reading. Without label
+noise the head and the probe differ by at most \NoNoiseMaxAbsGap\ points, with 10\% noise the gap reaches
+\MaxGappOne\ points, and with fewer training samples it appears at smaller widths, where memorisation starts. The
+epoch-wise peak also lives in the head. Adding the 5k clean probe images to the training set does not remove the
+peak, so the probe's advantage is not simply a matter of more clean data. For wide networks the gap stays large
+(\BigGap\ points at $k{=}64$), which means the second descent comes from better features. Finally, more data never
+hurt in our setting.
 
 \section{Related work}
-\textbf{Double descent.} \citet{belkin2019reconciling} described the double-descent curve; \citet{nakkiran2020deep}
-showed model-wise, epoch-wise and sample-wise double descent in deep networks and linked the peak to an
-``effective model complexity'' equal to the training-set size. \citet{yang2020rethinking} decompose the risk into
-bias and variance and find that the peak is a variance peak. \citet{nakkiran2021optimal} prove that optimally tuned
-$\ell_2$ regularisation removes the peak for linear regression with isotropic data; \citet{heckel2021early} explain
-epoch-wise double descent as a superposition of bias--variance trade-offs of different parts of the network that
-are learned at different epochs, and eliminate it by scaling the step sizes of different layers, which also
-improves early stopping. \citet{gu2024unraveling} also look at the learned features: with a $k$-NN on penultimate-layer
-features they ask whether noisy \emph{training} points sit among clean points of their true class, and find this
-for an MLP and a CNN beyond the threshold but not for ResNet18, whose features place noisy points with their noisy
-label. We instead measure how well the features \emph{generalise}, with a linear probe fitted on held-out clean
-data and evaluated on the test set, and find them undamaged at the peak even though they have absorbed the noisy
-labels (our probe fitted on seen training data is worse, Table~\ref{tab:remedies}).
+\textbf{Double descent.} \citet{belkin2019reconciling} described the double-descent curve, and
+\citet{nakkiran2020deep} showed its model-wise, epoch-wise and sample-wise forms in deep networks, placing the peak
+where the ``effective model complexity'' matches the training-set size. \citet{yang2020rethinking} split the risk
+into bias and variance and find that the peak comes from the variance. \citet{nakkiran2021optimal} prove that
+optimally tuned $\ell_2$ regularisation removes the peak for linear regression with isotropic data.
+\citet{heckel2021early} explain epoch-wise double descent as the sum of bias--variance trade-offs of different parts
+of the network, learned at different epochs, and remove it by scaling the step sizes of individual layers, which
+also improves early stopping. \citet{gu2024unraveling} study the learned features directly. Using $k$-NN on
+penultimate-layer features, they ask whether noisy \emph{training} points sit among clean points of their true
+class. This holds for an MLP and a CNN beyond the threshold, but not for ResNet18, whose features group noisy points
+with their noisy label. We measure something different, namely how well the features \emph{generalise}: our probe
+is fitted on held-out clean data and evaluated on the test set. We find the features intact at the peak even though
+they have absorbed the noisy labels (a probe fitted on seen training data does worse, Table~\ref{tab:remedies}).
 
 \textbf{Memorisation and probes.} Networks can fit random labels \citep{zhang2017understanding} and learn simple
-patterns before memorising noise \citep{arpit2017closer}. \citet{stephenson2021geometry} find that memorisation of
-permuted labels happens mostly in the deeper layers, while early layers are barely affected, and that rewinding the
-weights of a late layer to an earlier epoch recovers most of the early-stopped accuracy.
-Linear probes \citep{alain2016understanding} measure what a frozen representation encodes; last-layer re-training
-on a small held-out set fixes spurious correlations \citep{kirichenko2023last}. We combine these tools to locate
-the double-descent peak across widths, noise levels, training-set sizes and epochs.
+patterns before they memorise noise \citep{arpit2017closer}. \citet{stephenson2021geometry} find that memorisation
+of permuted labels happens mostly in the deeper layers, with early layers barely affected, and that rewinding the
+weights of a late layer to an earlier epoch recovers most of the early-stopped accuracy. Linear probes
+\citep{alain2016understanding} measure what a frozen representation encodes, and re-training only the last layer on
+a small held-out set is enough to undo spurious correlations \citep{kirichenko2023last}. We use these tools to
+locate the double-descent peak across widths, noise levels, training-set sizes and epochs.
 
 \section{Method}
 \paragraph{Data.} CIFAR-10 \citep{krizhevsky2009learning}. For every seed, the 50k official training images are
-split into a training set of $n{=}40$k images, a \emph{validation} set of 5k (clean labels; used only for early
-stopping) and a \emph{probe} set of 5k (clean labels; never seen by the network, used only to fit probes). A
-fraction $p$ of the training labels is replaced by a uniformly random \emph{wrong} class; we record which samples are
-noisy. All reported numbers are on the 10k official test images.
+split into a training set of $n{=}40$k images, a \emph{validation} set of 5k with clean labels, used only for early
+stopping, and a \emph{probe} set of 5k with clean labels, never shown to the network and used only to fit probes.
+A fraction $p$ of the training labels is replaced by a uniformly random \emph{wrong} class, and we record which
+samples are noisy. All reported numbers are on the 10k official test images.
 
-\paragraph{Model and training (baseline).} Following \citet{nakkiran2020deep}, a pre-activation ResNet18
-\citep{he2016identity} whose four stages have $k,2k,4k,8k$ channels; $k{=}64$ is the standard ResNet18 (11.2M
-parameters), $k{=}2$ has 11k. We use 13 widths $k\in\{2,4,6,8,10,12,14,16,20,24,32,48,64\}$. Adam
-\citep{kingma2015adam} with constant learning rate $10^{-4}$, batch size 128, random crop and flip, no weight decay,
-400 epochs (Nakkiran et al.\ train for 4k; see Section~\ref{sec:limits}). We log train / validation / test error and
-the fraction of noisy samples predicted with their (wrong) training label (``memorised'') at 40 log-spaced epochs,
-and save weights at 8 log-spaced epochs and at the epoch of best validation accuracy.
+\paragraph{Model and training.} Following \citet{nakkiran2020deep}, we use a pre-activation ResNet18
+\citep{he2016identity} whose four stages have $k,2k,4k,8k$ channels. With $k{=}64$ this is the standard ResNet18
+(11.2M parameters); $k{=}2$ has 11k. We train 13 widths, $k\in\{2,4,6,8,10,12,14,16,20,24,32,48,64\}$, with Adam
+\citep{kingma2015adam} at a constant learning rate of $10^{-4}$, batch size 128, random crops and flips, and no weight
+decay, for 400 epochs (Nakkiran et al.\ train for 4k; see the limitations). At 40 log-spaced epochs we log train,
+validation and test error, and the fraction of noisy samples predicted with their wrong training label, which we
+call the memorised fraction. Weights are saved at 8 log-spaced epochs and at the epoch with the best validation
+accuracy.
 
-\paragraph{Linear probes.} For a checkpoint we take the global-average-pooled output of each of the four stages
-(the last one is exactly the input of the network's own linear head), standardise it with the probe-set statistics
-and fit a multinomial logistic regression with $\ell_2$ penalty $\lambda\in\{10^{-5},\dots,10^{-1}\}$, chosen on a
-4k/1k split of the probe set and refitted on all 5k. We solve it to convergence in float64 with L-BFGS, which makes the
-probe deterministic; a non-converged float32 solver changed the test error by about 0.3 points, the same size as
-the effects we compare. The \emph{gap} is head error minus probe error on the final stage.
-As controls we fit the same probe on 5k clean \emph{training} images (seen by the network) and on the network at
-initialisation.
+\paragraph{Linear probes.} For each checkpoint we take the global-average-pooled output of each of the four stages;
+the last of these is the input to the network's own linear head. We standardise the features with probe-set
+statistics and fit a multinomial logistic regression with $\ell_2$ penalty $\lambda\in\{10^{-5},\dots,10^{-1}\}$,
+chosen on a 4k/1k split of the probe set and then refitted on all 5k images. We solve it to convergence with
+float64 L-BFGS, so the probe is deterministic. An earlier float32 solver that stopped early shifted the test error by
+about 0.3 points, which is as large as some of the effects we compare. We call the head error minus the final-stage
+probe error the \emph{gap}. As controls, we fit the same probe on 5k clean \emph{training} images, which the network
+has seen, and on the network at initialisation.
 
 \paragraph{Experiments.}
-\textbf{E0} (baseline): $p{=}0.2$, $n{=}40$k, all widths, 3 seeds. \textbf{E1} (main): probes on all E0
-checkpoints. \textbf{E2} (controlled: label noise): $p\in\{0,0.1\}$. \textbf{E3} (controlled: training time):
-probes at every saved epoch. \textbf{E4} (controlled: data size): $n\in\{10\text{k},20\text{k}\}$ at $p{=}0.2$.
-\textbf{E5} (fairness): the network is trained on the 40k noisy images \emph{plus} the 5k clean probe images.
-Every configuration uses \NSeeds\ seeds (seed = initialisation, batch order, data split and noise pattern); bands show
-$\pm1$ standard deviation.
+\textbf{E0} (baseline): $p{=}0.2$, $n{=}40$k, all widths. \textbf{E1} (main): probes on all E0 checkpoints.
+\textbf{E2} (label noise): $p\in\{0,0.1\}$. \textbf{E3} (training time): probes at every saved epoch.
+\textbf{E4} (data size): $n\in\{10\text{k},20\text{k}\}$ at $p{=}0.2$. \textbf{E5} (fairness control): the network
+is trained on the 40k noisy images \emph{plus} the 5k clean probe images. Every configuration is run with \NSeeds\
+seeds, where the seed sets the initialisation, batch order, data split and noise pattern. Shaded bands show $\pm1$
+standard deviation.
 
-\paragraph{Implementation.} Own PyTorch code (no external double-descent code): all data and augmentation live on
-the GPU and one training step (augmentation, forward, backward, Adam) is captured in a CUDA graph, which makes
-small widths $2.6\times$ faster. All \NRuns\ training runs ($\approx$\,\GPUHours\ GPU hours) ran on a single laptop RTX 5070.
+\paragraph{Implementation.} We wrote the code in PyTorch. Data and augmentation stay on the GPU, and each training
+step (augmentation, forward, backward and Adam update) is captured in a CUDA graph, which speeds up small widths by
+$2.6\times$. All \NRuns\ training runs ($\approx$\,\GPUHours\ GPU hours) ran on a single laptop RTX 5070.
 
 \section{Results}
 
@@ -147,18 +150,18 @@ small widths $2.6\times$ faster. All \NRuns\ training runs ($\approx$\,\GPUHours
 \caption{\textbf{Baseline: model-wise double descent} (ResNet18, CIFAR-10, $p{=}0.2$, $n{=}40$k, 400 epochs).
 (a) Test error at the end of training peaks at $k{=}\PeakK$; early stopping on the validation set removes the
 peak. (b) The peak sits where the network starts to memorise the noisy labels and the training error reaches zero.
-(c) Test error over width and training time: epoch-wise double descent for $k\gtrsim12$.}
+(c) Test error over width and training time, showing epoch-wise double descent for $k\gtrsim12$.}
 \label{fig:baseline}
 \end{figure*}
 
-\subsection{Reproducing double descent (Task 1)}
-Figure~\ref{fig:baseline} reproduces the result of \citet{nakkiran2020deep} at 1/10 of their training time. The
-test error falls from \SmallHead\% ($k{=}2$) to \MinLeftHead\% ($k{=}\MinLeftK$), rises by \PeakHeight\ points to
-\PeakHead\% at $k{=}\PeakK$ and falls again to \BigHead\% at $k{=}64$. The rise starts where the network begins to
-memorise noisy labels (b): at $k{=}\PeakK$ it predicts the wrong training label for \PeakMem\% of the noisy samples
-and the training error is below 5\%. Early stopping on the clean validation set removes the peak (a, dotted),
-and the heatmap (c) shows the epoch-wise version: for wide networks the test error reaches its minimum after
-20--40 epochs and then rises while the noisy labels are memorised.
+\subsection{Reproducing double descent}
+Figure~\ref{fig:baseline} reproduces the result of \citet{nakkiran2020deep} with a tenth of their training time.
+The test error falls from \SmallHead\% at $k{=}2$ to \MinLeftHead\% at $k{=}\MinLeftK$, rises by \PeakHeight\ points
+to \PeakHead\% at $k{=}\PeakK$, and falls again to \BigHead\% at $k{=}64$. The rise begins where the network starts
+to memorise noisy labels (panel b). At $k{=}\PeakK$ it predicts the wrong training label for \PeakMem\% of the noisy
+samples, and its training error is below 5\%. Early stopping on the clean validation set removes the peak (panel a,
+dotted line). The heatmap in panel (c) shows the epoch-wise version: wide networks reach their lowest test error
+after 20--40 epochs, and the error then rises while the noisy labels are memorised.
 
 \begin{figure*}[t]
 \centering
@@ -166,68 +169,67 @@ and the heatmap (c) shows the epoch-wise version: for wide networks the test err
 \caption{\textbf{Main result: the peak is in the head.} (a) Test error of the network's own head and of linear
 probes on the frozen final-stage features. The probe fitted on unseen clean images has no peak. (b) The error the
 head adds on top of its features (left axis) follows the fraction of memorised noisy labels (right axis).
-(c) Probes on earlier stages are monotone in $k$ as well.}
+(c) Probes on earlier stages also decrease monotonically with $k$.}
 \label{fig:probe}
 \end{figure*}
 
-\subsection{The peak is in the classifier, not in the representation}
-Figure~\ref{fig:probe}a is the answer to our question. Re-fitting only the last linear layer on 5k clean images
-brings the error at the peak from \PeakHead\% to \PeakProbe\%, and the probe curve decreases with $k$ almost
-monotonically (it is flat between $k{=}6$ and $k{=}12$). The features of the network at the peak are therefore
-as good as, or better than, those of smaller networks; the extra error is created by the final layer.
-Panel (b) shows that this gap is close to zero while the network cannot memorise ($k\le6$), rises together with the
-memorised fraction, and peaks at \MaxGap\ points ($k{=}\MaxGapK$); across widths the two curves have correlation
-\GapMemCorr. Probes on the earlier stages (c) have no peak either, so we do not find a depth at which the
-representation is damaged.
+\subsection{The peak is in the classifier, not the representation}
+Figure~\ref{fig:probe}a answers our question. Re-fitting only the last linear layer on 5k clean images lowers the
+error at the peak from \PeakHead\% to \PeakProbe\%, and the probe error decreases with $k$ almost monotonically,
+with a flat stretch between $k{=}6$ and $k{=}12$. The features of the network at the peak are at least as good as
+those of smaller networks, so the extra error comes from the final layer. Panel (b) shows that the gap is close to
+zero while the network is too small to memorise ($k\le6$), grows with the memorised fraction, and peaks at
+\MaxGap\ points at $k{=}\MaxGapK$. Across widths the two curves have a correlation of \GapMemCorr. Probes on the
+earlier stages (panel c) show no peak either, so we find no depth at which the representation is damaged.
 
-Two details refine the picture. First, the \emph{second descent} is a property of the representation: the probe
-keeps improving from \PeakProbe\% to \BigProbe\% while the gap stays at \BigGap--\MaxGap\ points, i.e.\ wide
-networks are not better at absorbing the noise in their head, their features are better. Second, memorisation does
-leave a trace in the features: a probe fitted on clean \emph{training} images, which the network has fitted, is
-about 2 points worse than one fitted on unseen images at every width that memorises ($k\ge12$, dashed light blue),
-but identical for small widths, which do not. The features of memorised-on samples are therefore shifted, but the
-features of new images are not.
+Two further observations are worth noting. First, the \emph{second descent} happens in the representation. The
+probe keeps improving from \PeakProbe\% to \BigProbe\%, while the gap stays between \BigGap\ and \MaxGap\ points.
+Wide networks do not handle the noise better in their head; their features are simply better. Second, memorisation
+does leave a mark on the features. A probe fitted on clean \emph{training} images, which the network has fitted, is
+about 2 points worse than one fitted on unseen images at every width that memorises ($k\ge12$, dashed light blue).
+For small widths, which do not memorise, the two probes agree. Memorisation thus shifts the features of the training
+samples, but not those of new images.
 
 \subsection{Controlled experiments}
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.49\textwidth]{fig3_noise}\hfill
 \includegraphics[width=0.49\textwidth]{fig4_size}
-\caption{\textbf{Left: label noise.} Without noise there is no peak and head and probe agree; the gap grows with
+\caption{\textbf{Left: label noise.} Without noise there is no peak, and head and probe agree; the gap grows with
 the noise level. \textbf{Right: training-set size} ($p{=}0.2$). With less data the network memorises at smaller
-widths; the gap and the peak move left accordingly. The probe has no peak at $n{=}20$k and only a small bump at
+widths, and the gap and the peak move left. The probe has no peak at $n{=}20$k and only a small bump at
 $n{=}10$k.}
 \label{fig:controlled}
 \end{figure*}
 
-\paragraph{Label noise (E2).} Without label noise (Figure~\ref{fig:controlled}, left) there is no double descent:
-the error decreases monotonically to \CleanBigHead\% at $k{=}64$, and head and probe never differ by more than
+\paragraph{Label noise (E2).} Without label noise (Figure~\ref{fig:controlled}, left) there is no double descent.
+The error decreases monotonically to \CleanBigHead\% at $k{=}64$, and head and probe never differ by more than
 \NoNoiseMaxAbsGap\ points. With 10\% noise the peak is smaller (at $k{=}\PeakKpOne$) and the gap reaches
-\MaxGappOne\ points; with 20\% it reaches \MaxGap. The gap thus scales with the amount of noise that has to be
-memorised. The noise-free control also shows that re-fitting a head with 5k extra clean labels does not help by
-itself: it helps only when the original head has memorised noise.
+\MaxGappOne\ points, compared with \MaxGap\ at 20\%. The gap therefore grows with the amount of noise that has to be
+memorised. The noise-free case also shows that re-fitting the head on 5k extra clean labels does not help on its
+own; it only helps when the original head has memorised noise.
 
-\paragraph{Training-set size (E4).} The interpolation threshold depends on the number of samples to be fitted: with
-$n{=}10$k / 20k / 40k the peak is at $k{=}\PeakKnTen$ / \PeakKnTwenty\ / \PeakK\ (Figure~\ref{fig:controlled},
-right), and the gap starts to grow at correspondingly smaller widths. At $n{=}20$k the probe curve has no peak.
-At $n{=}10$k it is not clean: from $k{=}4$ to $k{=}6$ the probe error rises by 1.5 points on average (by about
-2.7 points in two of the three seeds, not at all in the third) and stays flat until $k{=}12$, while the head rises
-by 5.7 points. So with little data a small part of the peak is in the representation, but most of it is
-still added by the head (a failure case of the clean story; see Section~\ref{sec:limits}).
+\paragraph{Training-set size (E4).} The interpolation threshold depends on how many samples have to be fitted. For
+$n{=}10$k, 20k and 40k the peak is at $k{=}\PeakKnTen$, \PeakKnTwenty\ and \PeakK\ (Figure~\ref{fig:controlled},
+right), and the gap starts to grow at correspondingly smaller widths. At $n{=}20$k the probe curve has no peak. At
+$n{=}10$k the picture is less clear. From $k{=}4$ to $k{=}6$ the probe error rises by 1.5 points on average (about
+2.7 points in two of the three seeds and not at all in the third) and then stays flat until $k{=}12$, while the head
+error rises by 5.7 points. With little data, a small part of the peak is therefore in the representation, although
+most of it is still added by the head. We return to this case in the limitations.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.62\textwidth]{fig5_epochs}
-\caption{\textbf{Epoch-wise double descent is also in the head} ($p{=}0.2$). Test error over training for a width
+\caption{\textbf{Epoch-wise double descent is also in the head} ($p{=}0.2$). Test error over training for widths
 before ($k{=}8$), at ($k{=}16$) and after ($k{=}64$) the peak.}
 \label{fig:epochs}
 \end{figure*}
 
 \paragraph{Training time (E3).} Figure~\ref{fig:epochs} applies the probe to the saved checkpoints. For $k{=}16$
-and $k{=}64$ the head's error rises after 20--70 epochs, when the noisy labels are being memorised, whereas the
-probe's error stays nearly constant (it rises by 1--2 points at $k{=}16$). The epoch-wise peak is therefore
-also a head effect, consistent with the ``different parts learn at different speeds'' explanation of
-\citet{heckel2021early}, here with the last layer as the part that over-fits.
+and $k{=}64$ the head's error rises after 20--70 epochs, while the noisy labels are being memorised, but the probe's
+error barely moves (it rises by 1--2 points at $k{=}16$). The epoch-wise peak is thus also a head effect. This fits
+the explanation of \citet{heckel2021early} that different parts of the network learn at different speeds, with the
+last layer as the part that over-fits.
 
 \subsection{Comparison with other ways to remove the peak}
 \begin{table*}[t]
@@ -238,70 +240,71 @@ also a head effect, consistent with the ``different parts learn at different spe
 peak, $p{=}0.2$. Rows 2--4 change training; rows 5--6 keep the trained network and only re-fit the last layer.}
 \label{tab:remedies}
 \end{table*}
-Table~\ref{tab:remedies} puts the probe next to remedies that change training. Giving the network the 5k clean
-images during training (E5) lowers the error by about 2--3 points everywhere but leaves the peak: the head still
-memorises the 8k noisy labels. Early stopping on the clean validation set removes the peak without any extra
-labelled data and matches the probe at the peak; the probe on the final network is better for wide networks,
-because their features keep improving after the early-stopping point. Ensembling the three seeds helps at every width and most
-at the peak (by 12 points, against 6 at $k{=}6$ and 9 at $k{=}64$), which fits the view that the peak is a variance
-peak \citep{yang2020rethinking}. The ensemble is the best entry in the table at every width and needs no clean
-data, but it costs three networks. Its gain at the peak (to 18.1\%) is larger than the probe's (to 21.7\%), so
-averaging removes some error that the probe keeps; we read this as seed-to-seed variance that a single network's
-features cannot remove, not as evidence of damage at the peak, since the probe itself has no peak. Re-fitting the last layer is the cheapest remedy (seconds on a CPU) but requires a small clean
-set.
+Table~\ref{tab:remedies} compares the probe with remedies that change training. Giving the network the 5k clean
+images during training (E5) lowers the error by 2--3 points at every width but leaves the peak in place, because
+the head still memorises the 8k noisy labels. Early stopping on the clean validation set removes the peak without
+extra labelled data and matches the probe at the peak. For wide networks the probe on the final network does better,
+since their features keep improving after the early-stopping point. Averaging the three seeds helps at every width,
+and most at the peak (by 12 points, against 6 at $k{=}6$ and 9 at $k{=}64$), in line with the view that the peak is
+a variance peak \citep{yang2020rethinking}. The ensemble is the best entry in the table at every width and needs no
+clean data, but it costs three networks. At the peak it reaches 18.1\%, below the probe's 21.7\%, so averaging
+removes some error that the probe keeps. We attribute this to seed-to-seed variance that a single network's
+features cannot remove, rather than to damage at the peak, since the probe itself has no peak. Re-fitting the last
+layer is the cheapest remedy, taking seconds on a CPU, but it needs a small clean set.
 
 \section{Discussion}
 \paragraph{Answer to the research question.} At the double-descent peak of a ResNet18 trained on noisy CIFAR-10,
-the learned representation is not damaged: a linear probe on frozen features, fitted on clean data, follows a
-monotone curve. The peak is created by the final classifier, which interpolates the noisy labels, and its size
-tracks how many of them are memorised. This is compatible with \citet{stephenson2021geometry}, who locate memorisation in
-the deeper layers (in our setting, most of the test-error cost of that memorisation sits in the final linear layer), and with the variance view of \citet{yang2020rethinking}: the head of a network at the threshold
-is a nearly-interpolating linear model on top of good features, which is exactly the setting in which linear double
-descent arises. It also suggests why early stopping works: the representation is mostly formed before the
-noise is memorised.
+the learned representation is not damaged: a linear probe on the frozen features, fitted on clean data, decreases
+almost monotonically with width. The peak is created by the final classifier, which interpolates the noisy labels, and its
+height follows how many of them are memorised. This is compatible with \citet{stephenson2021geometry}, who find
+memorisation in the deeper layers; in our setting, most of its cost in test error sits in the final linear layer.
+It also fits the variance view of \citet{yang2020rethinking}. At the threshold the head is a nearly interpolating
+linear model on top of good features, which is the setting in which double descent is known to occur for linear
+models. Finally, it suggests why early stopping works: the representation is mostly in place before the noise is
+memorised.
 
-\paragraph{What did not work as expected.} We expected the gap to fall again after the threshold, as wider
-networks ``absorb'' the noise more benignly; it does not: wide networks generalise better because their
-features improve. We also did not reproduce sample-wise non-monotonicity: at every width more data gave lower
-error, although the peak moves right with $n$ as predicted. Nakkiran et al.\ observe this effect with 10$\times$
-longer training; with 400 epochs the peak is lower than theirs and doubling $n$ improves the error more than the
-moved peak hurts.
+\paragraph{What did not go as expected.} We expected the gap to shrink again beyond the threshold, on the idea that
+wider networks absorb the noise more benignly. It does not; wide networks generalise better because their features
+improve. We also did not reproduce sample-wise non-monotonicity. At every width more data gave lower error, even
+though the peak moves right with $n$ as predicted. Nakkiran et al.\ observe the effect with ten times longer
+training. With 400 epochs our peak is lower than theirs, and doubling $n$ improves the error more than the shifted
+peak costs.
 
 \paragraph{Limitations and failure cases.}\label{sec:limits}
-(i) \emph{Training length}: 400 instead of 4k epochs, Adam with a constant learning rate; with longer training the
-threshold moves to smaller $k$ and representations may change further. (ii) \emph{Probe needs clean labels}: 5k
-clean images are not always available; with small widths ($k\le4$) the probe is slightly \emph{worse} than the
-head (it has 8$\times$ fewer samples), so it is not a free improvement. (iii) \emph{A linear probe only measures
-linearly decodable information}; a representation could be damaged in ways a linear probe cannot see, and the
-probe on earlier stages is limited by global pooling. (iv) \emph{One architecture, one dataset, uniform noise};
-structured (class-dependent) noise might be memorised differently. (v) Three seeds per configuration;
-differences below $\approx$\,0.5 points (e.g.\ the flat probe region at $k{=}6$--12) are within seed variation.
-(vi) \emph{Small training sets}: at $n{=}10$k the probe itself rises by 1.5 points before the threshold
-(Figure~\ref{fig:controlled}, right), so ``the peak is only in the head'' holds for $n\ge20$k but only approximately
-for $n{=}10$k.
+(i) \emph{Training length.} We train for 400 instead of 4k epochs, with Adam at a constant learning rate. Longer
+training moves the threshold to smaller $k$ and may change the representations further. (ii) \emph{The probe needs
+clean labels.} A clean set of 5k images is not always available, and for small widths ($k\le4$) the probe is
+slightly \emph{worse} than the head, since it sees 8 times fewer samples. (iii) \emph{A linear probe only measures
+linearly decodable information.} A representation could be damaged in ways it cannot detect, and probes on the
+earlier stages are limited by global pooling. (iv) \emph{Scope.} We use one architecture, one dataset and uniform
+noise; structured, class-dependent noise might be memorised differently. (v) \emph{Seeds.} With three seeds per
+configuration, differences below about 0.5 points, such as the flat probe region at $k{=}6$--12, are within seed
+variation. (vi) \emph{Small training sets.} At $n{=}10$k the probe itself rises by 1.5 points before the threshold
+(Figure~\ref{fig:controlled}, right). The claim that the peak is only in the head holds for $n\ge20$k, and only
+approximately for $n{=}10$k.
 
-\paragraph{Lessons learned.} Measuring memorisation directly (we know which labels are noisy) turned a vague
-question into a quantitative one. Small numerical details mattered: an unconverged probe solver produced
-differences as large as the effects we study, and file names containing decimal points silently overwrote
-results in an early version of our runner.
+\paragraph{Lessons learned.} Knowing which labels are noisy let us measure memorisation directly and turned a vague
+question into a quantitative one. Small numerical details mattered. A probe solver that had not converged produced
+differences as large as the effects we study, and in an early version of our runner, file names containing
+decimal points silently overwrote results.
 
 \section{Reproducibility}
 The repository contains the data split and augmentation (\texttt{dd/data.py}), the width-scaled PreActResNet18
 (\texttt{dd/models.py}), the CUDA-graph training loop (\texttt{dd/train.py}), the linear probes
 (\texttt{dd/probe.py}), the runner (\texttt{python run.py -{}-exp E0 \dots}), the probe script
 (\texttt{run\_probes.py}) and the figure script (\texttt{report\_figures.py}). Every run stores its configuration,
-training curves and test-set predictions, and every probe its per-checkpoint errors; all figures, tables and every
-number in this report are regenerated from these files without retraining. Checkpoints ($\approx$15\,GB) are not
-in the repository. The README lists the command and run time of each experiment; the full set ($\NRuns$ runs) took
-about $\GPUHours$ GPU-hours on one laptop GPU (RTX 5070, 8\,GB).
+training curves and test-set predictions, and every probe stores its per-checkpoint errors. All figures, tables and
+numbers in this report are regenerated from these files without retraining. Checkpoints ($\approx$15\,GB) are not
+in the repository. The README lists the command and run time of each experiment. The full set of $\NRuns$ runs took
+about $\GPUHours$ GPU hours on one laptop GPU (RTX 5070, 8\,GB).
 
 \section*{Team contributions}
 \todo{names and individual contributions}
 
 \section*{Acknowledgements}
-We used Claude (Anthropic), an LLM coding assistant, to write the code, run the experiments and draft this report
-under our direction; we reviewed the code, the results and the text, and take responsibility for them. No external
-double-descent code was used; architecture and training set-up follow \citet{nakkiran2020deep}.
+We used an LLM assistant (Claude, Anthropic) to help write the code, run the experiments and draft the text. All
+code, results and writing were checked by the authors. Architecture and training set-up follow
+\citet{nakkiran2020deep}.
 
 \bibliography{refs}
 \end{document}
